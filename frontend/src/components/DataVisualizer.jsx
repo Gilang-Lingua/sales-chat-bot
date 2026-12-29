@@ -3,15 +3,27 @@ import { BarChart3, Table2 } from 'lucide-react'
 import ActivityRibbon from './ActivityRibbon'
 
 const LABEL_MAP = {
-  rate_date: 'Tanggal',
-  base_currency: 'Basis',
-  target_currency: 'Mata Uang',
-  rate: 'Kurs',
+  tanggal: 'Tanggal',
+  nama: 'Nama Pelanggan',
+  nama_produk: 'Nama Produk',
+  kategori: 'Kategori',
+  harga: 'Harga (Rp)',
+  stok: 'Stok',
+  total: 'Total (Rp)',
+  status: 'Status',
+  jumlah: 'Jumlah',
+  subtotal: 'Subtotal (Rp)',
 }
 
 const idFormatter = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 4,
 })
+const rupiahFormatter = new Intl.NumberFormat('id-ID', {
+  style: 'currency',
+  currency: 'IDR',
+  maximumFractionDigits: 2,
+})
+const RUPIAH_COLUMNS = new Set(['harga', 'total', 'subtotal'])
 
 function formatColumnLabel(key) {
   if (LABEL_MAP[key]) return LABEL_MAP[key]
@@ -20,8 +32,11 @@ function formatColumnLabel(key) {
     .replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function formatCellValue(value) {
+function formatCellValue(value, key) {
   if (value === null || value === undefined) return '—'
+  if (typeof value === 'number' && RUPIAH_COLUMNS.has(key)) {
+    return rupiahFormatter.format(value)
+  }
   if (typeof value === 'number') return idFormatter.format(value)
   return String(value)
 }
@@ -46,32 +61,10 @@ function prepareTimeSeries(rows) {
   )
   if (numericKeys.length === 0) return null
 
-  if (keys.includes('target_currency') && keys.includes('rate')) {
-    const currencies = [...new Set(rows.map((r) => r.target_currency).filter(Boolean))]
-    if (currencies.length > 1 && currencies.length <= 5) {
-      const byDate = new Map()
-      for (const row of rows) {
-        const d = row[dateKey]
-        if (!byDate.has(d)) byDate.set(d, { [dateKey]: d })
-        byDate.get(d)[row.target_currency] = row.rate
-      }
-      const chartData = [...byDate.values()].sort((a, b) =>
-        String(a[dateKey]).localeCompare(String(b[dateKey]))
-      )
-      return { dateKey, seriesKeys: currencies, chartData, singleCurrency: null }
-    }
-    return {
-      dateKey,
-      seriesKeys: ['rate'],
-      chartData: [...rows].sort((a, b) => String(a[dateKey]).localeCompare(String(b[dateKey]))),
-      singleCurrency: currencies[0] || null,
-    }
-  }
-
   const chartData = [...rows].sort((a, b) =>
     String(a[dateKey]).localeCompare(String(b[dateKey]))
   )
-  return { dateKey, seriesKeys: numericKeys.slice(0, 5), chartData, singleCurrency: null }
+  return { dateKey, seriesKeys: numericKeys.slice(0, 5), chartData }
 }
 
 function KpiView({ row }) {
@@ -93,7 +86,7 @@ function KpiView({ row }) {
                 isNumeric ? 'text-xl text-white' : 'text-base text-zinc-200'
               }`}
             >
-              {formatCellValue(value)}
+              {formatCellValue(value, key)}
             </div>
           </div>
         )
@@ -128,7 +121,7 @@ function DataTable({ rows }) {
                       : 'text-zinc-300'
                   }`}
                 >
-                  {formatCellValue(row[col])}
+                  {formatCellValue(row[col], col)}
                 </td>
               ))}
             </tr>
@@ -165,12 +158,8 @@ export default function DataVisualizer({ data }) {
   }
 
   const showChart = Boolean(timeSeries) && ribbonData.length > 1 && viewMode === 'chart'
-  const displayUnit = timeSeries?.singleCurrency || (activeKey && activeKey !== 'rate' ? activeKey : 'per 1 USD')
-  const displayLabel = timeSeries?.singleCurrency
-    ? `Kurs USD/${timeSeries.singleCurrency}`
-    : activeKey && activeKey !== 'rate'
-      ? `Kurs USD/${activeKey}`
-      : 'Pergerakan Kurs'
+  const displayUnit = activeKey ? formatColumnLabel(activeKey) : 'Nilai'
+  const displayLabel = activeKey ? `Pergerakan ${formatColumnLabel(activeKey)}` : 'Pergerakan Data'
 
   return (
     <div className="mt-3">
@@ -233,7 +222,11 @@ export default function DataVisualizer({ data }) {
             label={displayLabel}
             unit={displayUnit}
             data={ribbonData}
-            formatValue={idFormatter.format}
+            formatValue={
+              RUPIAH_COLUMNS.has(activeKey)
+                ? rupiahFormatter.format
+                : idFormatter.format
+            }
             color="#ffffff"
             width={560}
             height={120}

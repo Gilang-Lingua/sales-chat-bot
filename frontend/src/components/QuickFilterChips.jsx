@@ -1,11 +1,11 @@
 import { Sparkles } from 'lucide-react'
 
 const QUICK_FILTERS = [
-  'Rata-rata USD/IDR 2020',
-  'Kurs USD/IDR tertinggi 2022',
-  'Bandingkan USD/JPY 2020 vs 2022',
-  'Tren USD/IDR 10 hari terakhir',
-  '5 mata uang terlemah terhadap USD',
+  '5 produk paling laris',
+  'Total omzet per bulan',
+  'Top 5 pelanggan dengan belanja terbesar',
+  'Produk dengan stok menipis',
+  'Distribusi order per kota/provinsi',
 ]
 
 export default function QuickFilterChips({ onSelect, disabled }) {

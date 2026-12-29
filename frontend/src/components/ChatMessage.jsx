@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Bot, Check, ChevronDown, ChevronUp, Code2, Copy, RotateCcw, User } from 'lucide-react'
+import {
+  Bot,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Code2,
+  Copy,
+  RotateCcw,
+  User,
+} from 'lucide-react'
 import DataVisualizer from './DataVisualizer'
+import SourceStack from './SourceStack'
 import ThoughtLine from './ThoughtLine'
 
 const THINKING_STEPS = [
   'Memahami pertanyaan',
-  'Membuat query SQL (Gemini AI)',
-  'Mengambil data dari Neon PostgreSQL',
+  'Memilih sumber data yang sesuai',
+  'Mengambil data atau konteks',
   'Menyusun ringkasan jawaban',
 ]
 
@@ -93,7 +103,7 @@ export default function ChatMessage({ message, onRetry }) {
               <ThoughtLine
                 working={Boolean(message.isLoading)}
                 steps={THINKING_STEPS.slice(0, stepCount)}
-                label="Memproses Text-to-SQL…"
+                label="Memproses pertanyaan…"
                 doneLabel="Diproses dalam"
                 glyph="sparkle"
                 color="#e4e4e7"
@@ -122,11 +132,61 @@ export default function ChatMessage({ message, onRetry }) {
             </div>
           ) : (
             <>
+              {message.source_type && (
+                <div className="mb-2">
+                  <span className="glass-pill inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-zinc-300">
+                    {{
+                      sql: 'Database SQL',
+                      knowledge: 'Knowledge Base',
+                      web: 'Web Search',
+                    }[message.source_type] || message.source_type}
+                  </span>
+                </div>
+              )}
+
               <div className="whitespace-pre-wrap text-zinc-100">
                 {renderFormattedText(message.content)}
               </div>
 
               <DataVisualizer data={message.data} />
+
+              {message.source_type === 'web' && (
+                <div className="mt-3">
+                  <SourceStack
+                    label="Sumber web"
+                    sources={message.sources || []}
+                    defaultOpen={false}
+                    defaultIndex={0}
+                    iconSize={30}
+                    overlap={9}
+                    showExcerpt
+                    newTab
+                    surfaceColor="#19191b"
+                    color="#fafafa"
+                    duration={340}
+                    width={420}
+                    radius={18}
+                  />
+                </div>
+              )}
+
+              {message.source_type === 'knowledge' && message.sources?.length > 0 && (
+                <div className="mt-3 border-t border-white/[0.07] pt-2.5">
+                  <p className="mb-1.5 text-[11px] font-medium text-zinc-400">
+                    Referensi
+                  </p>
+                  <ul className="space-y-1">
+                    {message.sources.map((source, index) => (
+                      <li
+                        key={`${source.filename || source.title || 'source'}-${index}`}
+                        className="break-all text-xs text-zinc-300"
+                      >
+                        {source.filename || source.title}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {message.sql && (
                 <div className="mt-3 border-t border-white/[0.07] pt-2.5">

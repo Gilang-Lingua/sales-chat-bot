@@ -15,7 +15,6 @@ import {
   Mic01Icon,
   Tick02Icon
 } from '@hugeicons/core-free-icons';
-import SignalOrb from './SignalOrb';
 import './PromptBar.css';
 
 const ARROW_UP = [12, 4, 19, 11, 12.35, 4.35, 12.35, 20, 11.65, 20, 11.65, 4.35, 5, 11];
@@ -163,6 +162,10 @@ export default function PromptBar({
   commands = DEFAULT_COMMANDS,
   models = DEFAULT_MODELS,
   defaultModel = '',
+  modes = [],
+  defaultMode = '',
+  onModeChange,
+  attachDisabled = false,
   efforts = DEFAULT_EFFORTS,
   defaultEffort = '',
   onEffortChange,
@@ -195,13 +198,15 @@ export default function PromptBar({
   const lastOpen = useRef(null);
   const dictation = useRef(0);
   const latest = useRef({});
-  latest.current = { onSend, onStop, onAttach, onDictate, onEffortChange };
+  latest.current = { onSend, onStop, onAttach, onDictate, onEffortChange, onModeChange };
 
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState([]);
   const [modelKey, setModelKey] = useState(defaultModel);
+  const [modeKey, setModeKey] = useState(defaultMode);
   const [plusOpen, setPlusOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [selection, setEffortIndex] = useState(() => {
     const i = efforts.indexOf(defaultEffort);
@@ -213,26 +218,39 @@ export default function PromptBar({
   const [pressed, setPressed] = useState(false);
 
   const model = models.find(m => m.key === modelKey) ?? models[0];
+  const mode = modes.find(m => m.key === modeKey) ?? modes[0];
   const menuId = useId();
-  const token = dismissed || modelOpen || effortOpen ? null : parseToken(draft);
+  const token = dismissed || modelOpen || modeOpen || effortOpen ? null : parseToken(draft);
   const open = plusOpen
     ? 'at'
-    : (token?.kind ?? (modelOpen ? 'model' : effortOpen && efforts.length ? 'effort' : null));
+    : (token?.kind ?? (
+        modelOpen
+          ? 'model'
+          : modeOpen
+            ? 'mode'
+            : effortOpen && efforts.length
+              ? 'effort'
+              : null
+      ));
   const query = plusOpen ? '' : (token?.query ?? '');
   const list = useMemo(() => {
     if (open === 'at') return sources.filter(s => s.name.toLowerCase().includes(query));
     if (open === 'slash') return commands.filter(c => c.name.replace(/^\//, '').toLowerCase().startsWith(query));
     if (open === 'model') return models;
+    if (open === 'mode') return modes;
     return [];
-  }, [open, query, sources, commands, models]);
+  }, [open, query, sources, commands, models, modes]);
   const cursor = Math.min(active, Math.max(0, list.length - 1));
   const canSend = draft.trim().length > 0 || attachments.length > 0;
-  const orbState = busy ? 'thinking' : draft.trim() ? 'typing' : 'idle';
   const armed = busy || canSend;
   const effortIndex = Math.min(selection, Math.max(0, efforts.length - 1));
   const level = efforts[effortIndex] ?? '';
   const fraction = effortIndex / Math.max(1, efforts.length - 1);
   const maxed = efforts.length > 1 && effortIndex === efforts.length - 1;
+
+  useEffect(() => {
+    if (modes.some(item => item.key === defaultMode)) setModeKey(defaultMode);
+  }, [defaultMode, modes]);
 
   const [illuminated, setIlluminated] = useState(maxed);
   useEffect(() => {
@@ -249,6 +267,7 @@ export default function PromptBar({
   const closeMenus = useCallback(() => {
     setPlusOpen(false);
     setModelOpen(false);
+    setModeOpen(false);
     setEffortOpen(false);
   }, []);
 
@@ -435,6 +454,13 @@ export default function PromptBar({
       focusInput();
       return;
     }
+    if (open === 'mode') {
+      setModeKey(row.key);
+      setModeOpen(false);
+      latest.current.onModeChange?.(row.key);
+      focusInput();
+      return;
+    }
     const head = token ? draft.slice(0, token.start) : draft;
     if (row.attach) {
       setDraft(head);
@@ -551,7 +577,15 @@ export default function PromptBar({
           id={menuId}
           role={open === 'effort' ? 'dialog' : list.length ? 'listbox' : 'status'}
           aria-label={
-            open === 'at' ? 'Sources' : open === 'slash' ? 'Commands' : open === 'model' ? 'Models' : 'Effort'
+            open === 'at'
+              ? 'Sources'
+              : open === 'slash'
+                ? 'Commands'
+                : open === 'model'
+                  ? 'Models'
+                  : open === 'mode'
+                    ? 'Answer source modes'
+                    : 'Effort'
           }
           data-kind={open}
         >
@@ -622,10 +656,17 @@ export default function PromptBar({
                   {open === 'at' ? <span className="prompt-bar__row-icon">{renderIcon(row.icon, 15)}</span> : null}
                   <span className="prompt-bar__row-name">{row.name}</span>
                   {row.description ? <span className="prompt-bar__row-desc">{row.description}</span> : null}
-                  {open === 'model' ? (
+                  {open === 'model' || open === 'mode' ? (
                     <>
-                      <span className="prompt-bar__row-tag">{row.tag}</span>
-                      <span className="prompt-bar__row-check" data-on={row.key === model?.key ? '' : undefined}>
+                      {row.tag ? <span className="prompt-bar__row-tag">{row.tag}</span> : null}
+                      <span
+                        className="prompt-bar__row-check"
+                        data-on={
+                          (open === 'model' ? row.key === model?.key : row.key === mode?.key)
+                            ? ''
+                            : undefined
+                        }
+                      >
                         <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={2.5} />
                       </span>
                     </>
@@ -699,14 +740,28 @@ export default function PromptBar({
         />
 
         <div className="prompt-bar__bar">
-          <SignalOrb
-            state={orbState}
-            size={32}
-            color="#5227ff"
-            highlight="#7ec9ff"
-            intensity={0.95}
-            followPointer={false}
-          />
+          {sources.some(source => source.attach) ? (
+            <button
+              type="button"
+              className="prompt-bar__tool prompt-bar__add"
+              aria-label="Add media"
+              aria-haspopup="listbox"
+              aria-expanded={plusOpen}
+              disabled={attachDisabled}
+              data-on={plusOpen ? '' : undefined}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setDismissed(true);
+                setModelOpen(false);
+                setModeOpen(false);
+                setEffortOpen(false);
+                setPlusOpen(value => !value);
+                if (plusOpen) focusInput();
+              }}
+            >
+              <span className="prompt-bar__plus" aria-hidden="true" />
+            </button>
+          ) : null}
           {models.length > 0 ? (
             <button
               type="button"
@@ -721,6 +776,7 @@ export default function PromptBar({
               onClick={() => {
                 setDismissed(true);
                 setPlusOpen(false);
+                setModeOpen(false);
                 setEffortOpen(false);
                 setActive(Math.max(0, models.indexOf(model)));
                 setModelOpen(v => !v);
@@ -728,6 +784,31 @@ export default function PromptBar({
               }}
             >
               <span>{model.name}</span>
+              <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} />
+            </button>
+          ) : null}
+          {modes.length > 0 ? (
+            <button
+              type="button"
+              className="prompt-bar__pick"
+              aria-label="Choose answer source"
+              aria-description={mode.name}
+              title={mode.name}
+              aria-haspopup="listbox"
+              aria-expanded={modeOpen}
+              data-on={modeOpen ? '' : undefined}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setDismissed(true);
+                setPlusOpen(false);
+                setModelOpen(false);
+                setEffortOpen(false);
+                setActive(Math.max(0, modes.indexOf(mode)));
+                setModeOpen(value => !value);
+                focusInput();
+              }}
+            >
+              <span>{mode.name}</span>
               <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} />
             </button>
           ) : null}
@@ -746,6 +827,7 @@ export default function PromptBar({
                 setDismissed(true);
                 setPlusOpen(false);
                 setModelOpen(false);
+                setModeOpen(false);
                 setEffortOpen(v => !v);
                 if (effortOpen) focusInput();
               }}

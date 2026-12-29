@@ -1,4 +1,4 @@
-import { DollarSign, RefreshCw } from 'lucide-react'
+import { RefreshCw, ShoppingCart } from 'lucide-react'
 
 export default function Header({ health, isCheckingHealth, onRefreshHealth }) {
   const isOnline = health.online
@@ -7,13 +7,13 @@ export default function Header({ health, isCheckingHealth, onRefreshHealth }) {
     <header className="navbar-fade sticky top-0 z-30">
       <div className="relative z-10 mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">
-          <DollarSign className="h-6 w-6 shrink-0 text-white" />
+          <ShoppingCart className="h-6 w-6 shrink-0 text-white" />
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
-              Dollar Exchange Rates
+              Chatbot Analisis Penjualan
             </h1>
             <p className="truncate text-xs text-zinc-400 sm:text-sm">
-              Kurs USD 2004–2022
+              Analisis toko e-commerce
             </p>
           </div>
         </div>

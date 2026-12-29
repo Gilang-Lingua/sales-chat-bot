@@ -18,7 +18,7 @@ async function parseErrorMessage(response) {
 }
 
 /**
- * Check FastAPI & Neon PostgreSQL health via GET /api/health.
+ * Check FastAPI & PostgreSQL health via GET /api/health.
  */
 export async function checkHealth() {
   const controller = new AbortController()
@@ -39,7 +39,7 @@ export async function checkHealth() {
     return {
       online: data?.status === 'ok',
       database: data?.database || 'connected',
-      detail: 'Terhubung ke FastAPI & Neon PostgreSQL',
+      detail: 'Terhubung ke FastAPI & PostgreSQL',
     }
   } catch (err) {
     const detail =
@@ -55,13 +55,13 @@ export async function checkHealth() {
 /**
  * Send natural-language query to POST /api/chat.
  */
-export async function sendChatQuery(query, signal) {
+export async function sendChatQuery(query, signal, mode = 'auto') {
   const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, mode }),
     signal,
   })
 
@@ -70,6 +70,38 @@ export async function sendChatQuery(query, signal) {
     throw new Error(msg)
   }
 
+  return response.json()
+}
+
+export async function fetchKnowledgeFiles() {
+  const response = await fetch(`${API_BASE_URL}/api/knowledge`)
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response))
+  }
+  return response.json()
+}
+
+export async function uploadKnowledgeFile(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await fetch(`${API_BASE_URL}/api/knowledge/upload`, {
+    method: 'POST',
+    body: formData,
+  })
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response))
+  }
+  return response.json()
+}
+
+export async function removeKnowledgeFile(filename) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/knowledge/${encodeURIComponent(filename)}`,
+    { method: 'DELETE' }
+  )
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response))
+  }
   return response.json()
 }
 
